@@ -19,7 +19,7 @@ affected. The crew never is.
 
 ## Install
 
-- **Steam Workshop:** subscribe, then enable "Easy Ladders" in the launcher's Mods tab. The game asks you to
+- **Steam Workshop:** [subscribe](https://steamcommunity.com/sharedfiles/filedetails/?id=3847634384), then enable "Easy Ladders" in the launcher's Mods tab. The game asks you to
   allow the Reflection permission, which Harmony needs, and IO, which the settings file needs.
 - **Local copy:** copy the `mod/` folder to
   `%USERPROFILE%\AppData\LocalLow\Deep Water Studio\UBOAT\Mods\easy-ladders\` and enable it in the launcher.
