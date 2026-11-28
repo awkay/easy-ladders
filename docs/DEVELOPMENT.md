@@ -8,12 +8,11 @@ Behaviour is checked in the game, with [TESTING.md](TESTING.md).
 
 | Path | What |
 |---|---|
-| `mod/` | The shippable mod folder: `Manifest.json`, `Preview.png`, `Source/`. `./deploy` copies exactly this. |
+| `mod/` | The shippable mod folder: `Manifest.json`, `Preview.jpg` (1024 px square, under Steam's 1 MB limit), `Source/`. `./deploy` copies exactly this. |
 | `mod/Source/Core/` | Pure logic: settings file, start rules, arming, climb input. No UnityEngine, game or Harmony types; enforced. C# 7.0. |
 | `mod/Source/Game/` | Adapters: bootstrap, settings IO, ladder registry, the climb starter, and four Harmony patch classes (one target each). |
 | `tests/EasyLadders.Tests/` | xUnit tests over `mod/Source/Core` (linked source, current .NET). |
 | `tools/PatchVerifier/` | Offline compiler and verifier (.NET 11 console app), taken from the author's Damage Control mod. |
-| `tools/preview/make_preview.py` | Draws `mod/Preview.png`. |
 | `build/ModCompile.csproj` | MSBuild compile of `mod/Source` with the loader's references, for IDEs and fast feedback. |
 | `verify`, `deploy` | Entry-point scripts. Output is plain text with no colors. |
 
