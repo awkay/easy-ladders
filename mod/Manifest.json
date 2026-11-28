@@ -1,7 +1,7 @@
 {
 	"name": "Easy Ladders",
-	"version": "0.1.0",
-	"description": "First-person ladders that feel like a normal FPS: walk into a ladder to climb it, W and S climb wherever you look, S backs off at any point. Settings in EasyLadders.cfg.",
+	"version": "0.2.0",
+	"description": "First-person ladders made easy: look at a ladder and press X to climb it (look up for the ladder up, down for the ladder down). W climbs up and S climbs down wherever you look, and you can reverse at any point. Settings in EasyLadders.cfg.",
 	"author": "Tony Kay",
 	"supportedGameVersions": [ "2026.1" ],
 	"assemblyName": "easy-ladders",

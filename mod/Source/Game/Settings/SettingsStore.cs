@@ -81,11 +81,36 @@ namespace EasyLadders.Game.Settings
 				if (!force && stamp == lastWriteUtc)
 					return;
 				lastWriteUtc = stamp;
-				Apply(SettingsFile.Parse(File.ReadAllText(FilePath)), force);
+				string text = File.ReadAllText(FilePath);
+				SettingsParseResult parsed = SettingsFile.Parse(text);
+				SettingsMigration.Outcome migration = SettingsMigration.Apply(parsed);
+				foreach (string note in migration.Notes)
+					ModLog.Info("settings: " + note);
+				if (migration.Rewrite)
+					Upgrade(text, parsed.Settings);
+				Apply(parsed, force);
 			}
 			catch (Exception e)
 			{
 				ModLog.ErrorOnce("settings-read", "could not read " + FilePath + "; keeping the current settings", e);
+			}
+		}
+
+		/// <summary>Writes the migrated settings in the current layout, keeping the old file as a .bak next to it.</summary>
+		private static void Upgrade(string oldText, LadderSettings migrated)
+		{
+			try
+			{
+				string backup = FilePath + ".v1.bak";
+				if (!File.Exists(backup))
+					File.WriteAllText(backup, oldText);
+				File.WriteAllText(FilePath, SettingsFile.Render(migrated));
+				lastWriteUtc = File.GetLastWriteTimeUtc(FilePath);
+				ModLog.Info("settings: updated " + FilePath + " to version " + LadderSettings.CurrentVersion + " (old file kept as " + backup + ")");
+			}
+			catch (Exception e)
+			{
+				ModLog.ErrorOnce("settings-upgrade", "could not update " + FilePath + "; using the updated values for this session only", e);
 			}
 		}
 
@@ -122,8 +147,9 @@ namespace EasyLadders.Game.Settings
 		private static string Describe(LadderSettings s)
 		{
 			return "Enabled=" + s.Enabled
-				+ ", AutoClimb=" + s.AutoClimb + " (" + s.AutoClimbDistance + " m, " + s.AutoClimbAngle + " deg)"
 				+ ", InteractKey=" + (s.InteractKeyEnabled ? interactKey.ToString() : "off") + " (" + s.InteractDistance + " m)"
+				+ ", MaxGazeAngle=" + s.MaxGazeAngle + " deg, DownGazePitch=" + s.DownGazePitch + " deg"
+				+ ", AutoClimb=" + s.AutoClimb + " (" + s.AutoClimbDistance + " m)"
 				+ ", InputDrivenClimbing=" + s.InputDrivenClimbing
 				+ ", ClassicKeys=" + s.ClassicKeys
 				+ ", RetriggerDelay=" + s.RetriggerDelay + " s"

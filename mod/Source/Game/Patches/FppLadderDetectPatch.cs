@@ -9,7 +9,7 @@ using UBOAT.Game.Scene.Characters.Navigation;
 namespace EasyLadders.Game.Patches
 {
 	/// <summary>
-	/// Walk-into-ladder and the interact key. FPPCameraController.DetectOffMeshLinks is the game's own per-frame
+	/// The interact key (look at a ladder, press it) and the opt-in walk-into. FPPCameraController.DetectOffMeshLinks is the game's own per-frame
 	/// walk-into check in first person (it only handles bulkhead hatches, and only on the interior deck); the
 	/// postfix adds ladders on every deck. Runs only while the first-person controller is active, for the
 	/// character it drives.
@@ -24,14 +24,14 @@ namespace EasyLadders.Game.Patches
 			return PatchGuard.Cleanup(Id, ex);
 		}
 
-		private static void Postfix(PlayableCharacter ___character, NavMeshNavigator ___characterNavigator, bool ___movementControlledByAnimation,
-			float ___verticalMovementTarget, bool ___interfaceShown)
+		private static void Postfix(PlayableCharacter ___character, NavMeshNavigator ___characterNavigator, MainCamera ___mainCamera,
+			bool ___movementControlledByAnimation, float ___verticalMovementTarget, bool ___interfaceShown)
 		{
 			if (PatchGuard.Failed(Id))
 				return;
 			try
 			{
-				LadderController.OnFrame(___character, ___characterNavigator, ___movementControlledByAnimation, ___verticalMovementTarget, ___interfaceShown);
+				LadderController.OnFrame(___character, ___characterNavigator, ___mainCamera, ___movementControlledByAnimation, ___verticalMovementTarget, ___interfaceShown);
 			}
 			catch (Exception e)
 			{

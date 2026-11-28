@@ -1,22 +1,21 @@
 # Easy Ladders
 
-A UBOAT (2026.1) mod that makes ladders in first person work like a normal first-person game.
+A UBOAT (2026.1) mod that makes ladders in first person easy to use.
 
-- **Walk into a ladder to climb it.** In first person, hold forward (W) while facing a ladder and standing at
-  its foot or its top: the climb starts by itself. This works on every deck, including the bridge at the top
-  of the conning tower.
-- **Interact key fallback: X.** Press X to climb the nearest usable ladder within 1.5 m, whichever way
-  you are looking.
-- **W and S climb, wherever you look.** On a ladder, W keeps going the way you got on (up if you started at
-  the bottom, down if you started at the top) and S takes you back toward where you got on. Looking around no
-  longer slows or reverses the climb. With no key held, you stop where you are. Prefer W = up, S = down? See
-  "Key modes".
-- **Back off at any point.** Press S partway up or down and you reverse at once, not at the next rung. Back
-  all the way off and you are standing where you started. Reach the other end and you get off as usual.
+- **Look at a ladder and press X.** In first person, look at the ladder you want and press X, from up to
+  1.5 m away. Look up or straight ahead to take a ladder going up; look down into the hatch to take a ladder
+  going down. Where two ladders meet, such as in the conning tower between the control room and the bridge,
+  your view decides which one you take.
+- **W climbs up and S climbs down, wherever you look.** Looking around no longer slows or reverses the climb.
+  With no key held, you stop where you are.
+- **Reverse at any point.** Change key partway and you reverse at once, not at the next rung. Go back past
+  the point where you got on and you are standing there again. Reach the other end and you get off as usual.
+- **Walking into a ladder (optional).** Set `AutoClimb: true` to also start a climb by walking into a ladder
+  you are looking at, holding W.
 
-Everything else about ladders is unchanged: a closed tower hatch still has to be opened first, crewmen on the
-ladder still go first, and third-person orders are untouched. Only the character you are playing in first
-person is affected. The crew never is.
+Everything else about ladders is unchanged. A closed tower hatch still has to be opened first, crewmen on the
+ladder still go first, and third-person orders are untouched. Only the character you play in first person is
+affected. The crew never is.
 
 ## Install
 
@@ -39,21 +38,44 @@ The first time the game runs with the mod, it writes `EasyLadders.cfg` next to `
 
 It is a plain text file with one `Key: value` per line. You can edit it while the game runs. Changes take effect
 within a few seconds. Delete the file to get the defaults back. Bad values are logged and replaced by the
-default, and values out of range are clamped.
+default, and values out of range are clamped. Keys ignore case, `_` and `-`, so `classic_keys` works too.
 
 | Key | Default | Meaning |
 |---|---|---|
 | `Enabled` | `true` | Master switch. |
-| `AutoClimb` | `true` | Walk into a ladder to climb it. |
-| `AutoClimbDistance` | `0.6` | Metres from the ladder's start point (foot or top) at which walking into it starts the climb (0.2 to 1.5). |
-| `AutoClimbAngle` | `35` | Degrees: how directly you must face the ladder (5 to 90). |
-| `InteractKeyEnabled` | `true` | The interact key climbs the nearest ladder. |
+| `InteractKeyEnabled` | `true` | Look at a ladder and press the interact key to climb it. |
 | `InteractKey` | `X` | Any Unity KeyCode name, such as `X`, `T`, `Mouse3` or `None`. |
-| `InteractDistance` | `1.5` | Metres the interact key reaches (0.5 to 3). |
+| `InteractDistance` | `1.5` | Metres from you to the ladder's foot or top within which the key works (0.5 to 3). |
+| `MaxGazeAngle` | `45` | Degrees your view may point away from the ladder and still pick it (10 to 90). |
+| `DownGazePitch` | `30` | Look at least this many degrees down to pick a ladder going down. Anything higher picks a ladder going up (10 to 80). |
 | `InputDrivenClimbing` | `true` | W and S drive the climb, whatever the camera does. `false` restores the game's camera-relative climbing. |
-| `ClassicKeys` | `false` | `true` restores the game's mapping: W is always up and S always down. See "Key modes". `classic_keys` is accepted too. |
+| `ClassicKeys` | `true` | `true`: W is up and S is down, on every ladder. `false`: W keeps going the way you got on, and S goes back. See "Key modes". |
+| `AutoClimb` | `false` | Also start a climb by walking (W) into a ladder you look at. |
+| `AutoClimbDistance` | `0.6` | Metres from the ladder's foot or top at which walking into it starts the climb (0.2 to 1.5). |
 | `RetriggerDelay` | `0.5` | Seconds after getting off a ladder before walking into a ladder starts another climb (0 to 5). |
-| `DebugLog` | `false` | Extra `[Easy Ladders] [debug]` lines in `output_log.txt` for tuning distances. |
+| `DebugLog` | `false` | Extra `[Easy Ladders] [debug]` lines in `output_log.txt`: what you looked at and why a ladder did or did not start. |
+
+**Updating from 0.1.0.** 0.1.0 wrote every setting at its old default, so `AutoClimb: true` and
+`ClassicKeys: false` there were not choices. On the first start of 0.2.0 the file is updated:
+- `AutoClimb` becomes `false` and `ClassicKeys` becomes `true`;
+- `AutoClimbAngle` is removed, because it is replaced by `MaxGazeAngle`;
+- the new keys are added, with `SettingsVersion: 2`;
+- every other value you set is kept.
+
+The old file is kept as `EasyLadders.cfg.v1.bak`, and the log lists what changed. This happens once. Change the
+two settings back afterwards if you want them.
+
+## Key modes
+
+| | Classic (`ClassicKeys: true`, default) | Traversal (`ClassicKeys: false`) |
+|---|---|---|
+| W on a ladder | Up | Keep going the way you got on: up from the foot, down from the top |
+| S on a ladder | Down | Back toward where you got on |
+| No key | Stop | Stop |
+| Getting off where you got on | S at the foot of a climb up, W at the top of a climb down | S |
+| Walk-into (`AutoClimb: true`) | Only ladders going up. To go down, look down and press X. | Both directions. Walking forward into the top of a ladder starts the descent, and holding W keeps descending. |
+
+In both modes the camera does not matter on a ladder, and a change of key reverses at once.
 
 **Why X and not E.** In the game's default bindings E is "Select", the first-person use key, and it also
 nudges the stadimeter at the periscope. Pressing E at a ladder already uses it the vanilla way, so binding E as
@@ -73,28 +95,8 @@ keys are taken too:
 X is free in the game's defaults and in the Coop Multiplayer mod. It also sits in the same place on QWERTY,
 QWERTZ and AZERTY keyboards. If you have rebound X to something, the mod says so once in `output_log.txt`.
 
-## Key modes
-
-| | Default (`ClassicKeys: false`) | Classic (`ClassicKeys: true`) |
-|---|---|---|
-| W on a ladder | Keep going the way you got on: up from the bottom, down from the top | Up |
-| S on a ladder | Back toward where you got on | Down |
-| No key | Stop | Stop |
-| Walk into the foot of a ladder (W) | Climbs up | Climbs up |
-| Walk into the top of a ladder (W) | Climbs down, and holding W keeps descending | Nothing. Press X to climb down, then use S |
-| Interact key (X) | Either direction | Either direction |
-
-In both modes the camera no longer matters, S reverses at once, and backing past the point where you got on
-puts you back there.
-
-The default exists because of a quirk in the game's own mapping. W means world-up even on a ladder you
-entered at the top, so walking forward into a hatch would start a descent that W then reverses. Classic mode
-keeps the game's meaning of the keys. Because walking forward into the top of a ladder would contradict "S goes
-down", classic mode only lets you walk into the foot of a ladder.
-
-**Holding forward while climbing.** When you reach the top of a ladder you stand on the start of the way back
-down. That ladder will not start again, however long you hold W, until you have stepped away from it. Other
-ladders nearby still work, so in the conning tower you can walk straight onto the next ladder up.
+**Looking around before you press X.** The game keeps your view pitch when you get off a ladder. It does not
+snap your head back level, so what you see is what the mod uses.
 
 ## Compatibility
 
@@ -145,6 +147,7 @@ logic in `mod/Source/Core`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for t
 - Walk into a closed door or hatch to open it.
 - An option to lock out the third-person views for a first-person-only playthrough.
 - A small in-game settings panel.
+- Highlight the ladder X would take, before you press it.
 
 ## Licence
 

@@ -11,14 +11,15 @@ namespace EasyLadders.Tests
         {
             var s = new LadderSettings();
             Assert.True(s.Enabled);
-            Assert.True(s.AutoClimb);
+            Assert.False(s.AutoClimb);
             Assert.Equal(0.6f, s.AutoClimbDistance);
-            Assert.Equal(35f, s.AutoClimbAngle);
+            Assert.Equal(45f, s.MaxGazeAngle);
+            Assert.Equal(30f, s.DownGazePitch);
             Assert.True(s.InteractKeyEnabled);
             Assert.Equal("X", s.InteractKey);
             Assert.Equal(1.5f, s.InteractDistance);
             Assert.True(s.InputDrivenClimbing);
-            Assert.False(s.ClassicKeys);
+            Assert.True(s.ClassicKeys);
             Assert.Equal(0.5f, s.RetriggerDelay);
             Assert.False(s.DebugLog);
         }
@@ -38,14 +39,15 @@ namespace EasyLadders.Tests
             var s = new LadderSettings
             {
                 Enabled = false,
-                AutoClimb = false,
+                AutoClimb = true,
                 AutoClimbDistance = 0.8f,
-                AutoClimbAngle = 50f,
+                MaxGazeAngle = 50f,
+                DownGazePitch = 20f,
                 InteractKeyEnabled = false,
                 InteractKey = "Mouse3",
                 InteractDistance = 2.25f,
                 InputDrivenClimbing = false,
-                ClassicKeys = true,
+                ClassicKeys = false,
                 RetriggerDelay = 1.5f,
                 DebugLog = true,
             };
@@ -84,29 +86,29 @@ namespace EasyLadders.Tests
         [Fact]
         public void KeysAreCaseInsensitiveAndEqualsWorks()
         {
-            var result = SettingsFile.Parse("autoclimb = false\nINTERACTDISTANCE=2\r\n");
+            var result = SettingsFile.Parse("autoclimb = true\nINTERACTDISTANCE=2\r\n");
             Assert.Empty(result.Warnings);
-            Assert.False(result.Settings.AutoClimb);
+            Assert.True(result.Settings.AutoClimb);
             Assert.Equal(2f, result.Settings.InteractDistance);
         }
 
         [Theory]
-        [InlineData("classic_keys: true")]
-        [InlineData("ClassicKeys: true")]
-        [InlineData("CLASSIC-KEYS = yes")]
+        [InlineData("classic_keys: false")]
+        [InlineData("ClassicKeys: false")]
+        [InlineData("CLASSIC-KEYS = no")]
         public void ClassicKeysAcceptsSnakeCase(string line)
         {
             var result = SettingsFile.Parse(line);
             Assert.Empty(result.Warnings);
-            Assert.True(result.Settings.ClassicKeys);
+            Assert.False(result.Settings.ClassicKeys);
         }
 
         [Fact]
         public void CommentsAndBlankLinesAreIgnored()
         {
-            var result = SettingsFile.Parse("# heading\n\n   \nAutoClimbAngle: 40 # trailing comment\n");
+            var result = SettingsFile.Parse("# heading\n\n   \nMaxGazeAngle: 40 # trailing comment\n");
             Assert.Empty(result.Warnings);
-            Assert.Equal(40f, result.Settings.AutoClimbAngle);
+            Assert.Equal(40f, result.Settings.MaxGazeAngle);
         }
 
         [Theory]
@@ -129,7 +131,7 @@ namespace EasyLadders.Tests
         public void BadBoolKeepsTheDefaultWithAWarning()
         {
             var result = SettingsFile.Parse("AutoClimb: maybe");
-            Assert.True(result.Settings.AutoClimb);
+            Assert.False(result.Settings.AutoClimb);
             Assert.Single(result.Warnings);
             Assert.Contains("AutoClimb", result.Warnings[0]);
         }
@@ -153,8 +155,10 @@ namespace EasyLadders.Tests
         [Theory]
         [InlineData("AutoClimbDistance", "0.05", 0.2f)]
         [InlineData("AutoClimbDistance", "9", 1.5f)]
-        [InlineData("AutoClimbAngle", "0", 5f)]
-        [InlineData("AutoClimbAngle", "180", 90f)]
+        [InlineData("MaxGazeAngle", "0", 10f)]
+        [InlineData("MaxGazeAngle", "180", 90f)]
+        [InlineData("DownGazePitch", "5", 10f)]
+        [InlineData("DownGazePitch", "90", 80f)]
         [InlineData("InteractDistance", "0.1", 0.5f)]
         [InlineData("InteractDistance", "10", 3f)]
         [InlineData("RetriggerDelay", "-1", 0f)]
@@ -179,9 +183,9 @@ namespace EasyLadders.Tests
         [Fact]
         public void NaNAndInfinityAreRejected()
         {
-            Assert.Single(SettingsFile.Parse("AutoClimbAngle: NaN").Warnings);
-            Assert.Single(SettingsFile.Parse("AutoClimbAngle: Infinity").Warnings);
-            Assert.Equal(35f, SettingsFile.Parse("AutoClimbAngle: NaN").Settings.AutoClimbAngle);
+            Assert.Single(SettingsFile.Parse("MaxGazeAngle: NaN").Warnings);
+            Assert.Single(SettingsFile.Parse("MaxGazeAngle: Infinity").Warnings);
+            Assert.Equal(45f, SettingsFile.Parse("MaxGazeAngle: NaN").Settings.MaxGazeAngle);
         }
 
         [Theory]
@@ -210,10 +214,10 @@ namespace EasyLadders.Tests
         [Fact]
         public void UnknownKeysWarnAndAreIgnored()
         {
-            var result = SettingsFile.Parse("WarpSpeed: 9\nAutoClimb: false");
+            var result = SettingsFile.Parse("WarpSpeed: 9\nAutoClimb: true");
             Assert.Single(result.Warnings);
             Assert.Contains("WarpSpeed", result.Warnings[0]);
-            Assert.False(result.Settings.AutoClimb);
+            Assert.True(result.Settings.AutoClimb);
         }
 
         [Fact]
@@ -227,9 +231,9 @@ namespace EasyLadders.Tests
         [Fact]
         public void DuplicateKeysWarnAndTheLastWins()
         {
-            var result = SettingsFile.Parse("AutoClimbAngle: 20\nAutoClimbAngle: 30");
+            var result = SettingsFile.Parse("MaxGazeAngle: 20\nMaxGazeAngle: 30");
             Assert.Single(result.Warnings);
-            Assert.Equal(30f, result.Settings.AutoClimbAngle);
+            Assert.Equal(30f, result.Settings.MaxGazeAngle);
         }
 
         [Fact]
@@ -242,12 +246,42 @@ namespace EasyLadders.Tests
         }
 
         [Fact]
+        public void RenderWritesTheCurrentVersionAndParseReadsIt()
+        {
+            var result = SettingsFile.Parse(SettingsFile.Render(new LadderSettings()));
+            Assert.Equal(LadderSettings.CurrentVersion, result.Version);
+            Assert.Contains("SettingsVersion: 2", SettingsFile.Render(new LadderSettings()));
+        }
+
+        [Fact]
+        public void MissingVersionMeansVersionOne()
+        {
+            Assert.Equal(1, SettingsFile.Parse("Enabled: true").Version);
+        }
+
+        [Fact]
+        public void BadVersionWarnsAndCountsAsVersionOne()
+        {
+            var result = SettingsFile.Parse("SettingsVersion: two");
+            Assert.Single(result.Warnings);
+            Assert.Equal(1, result.Version);
+        }
+
+        [Fact]
+        public void RetiredKeysAreIgnoredWithoutAWarning()
+        {
+            var result = SettingsFile.Parse("AutoClimbAngle: 35\nForwardAlwaysClimbsUp: false");
+            Assert.Empty(result.Warnings);
+            Assert.Equal(new[] { "AutoClimbAngle", "ForwardAlwaysClimbsUp" }, result.RetiredKeys);
+        }
+
+        [Fact]
         public void CloneIsIndependent()
         {
             var a = new LadderSettings();
             var b = a.Clone();
-            b.AutoClimbAngle = 10f;
-            Assert.Equal(35f, a.AutoClimbAngle);
+            b.MaxGazeAngle = 10f;
+            Assert.Equal(45f, a.MaxGazeAngle);
         }
 
         private static float Get(LadderSettings s, string key)
@@ -255,7 +289,8 @@ namespace EasyLadders.Tests
             switch (key)
             {
                 case "AutoClimbDistance": return s.AutoClimbDistance;
-                case "AutoClimbAngle": return s.AutoClimbAngle;
+                case "MaxGazeAngle": return s.MaxGazeAngle;
+                case "DownGazePitch": return s.DownGazePitch;
                 case "InteractDistance": return s.InteractDistance;
                 case "RetriggerDelay": return s.RetriggerDelay;
                 default: throw new System.ArgumentException(key);
@@ -267,7 +302,8 @@ namespace EasyLadders.Tests
             Assert.Equal(expected.Enabled, actual.Enabled);
             Assert.Equal(expected.AutoClimb, actual.AutoClimb);
             Assert.Equal(expected.AutoClimbDistance, actual.AutoClimbDistance);
-            Assert.Equal(expected.AutoClimbAngle, actual.AutoClimbAngle);
+            Assert.Equal(expected.MaxGazeAngle, actual.MaxGazeAngle);
+            Assert.Equal(expected.DownGazePitch, actual.DownGazePitch);
             Assert.Equal(expected.InteractKeyEnabled, actual.InteractKeyEnabled);
             Assert.Equal(expected.InteractKey, actual.InteractKey);
             Assert.Equal(expected.InteractDistance, actual.InteractDistance);

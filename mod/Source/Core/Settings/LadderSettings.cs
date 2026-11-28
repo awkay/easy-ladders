@@ -8,12 +8,17 @@ namespace EasyLadders.Core.Settings
 	{
 		public const float MinAutoClimbDistance = 0.2f;
 		public const float MaxAutoClimbDistance = 1.5f;
-		public const float MinAutoClimbAngle = 5f;
-		public const float MaxAutoClimbAngle = 90f;
+		public const float MinMaxGazeAngle = 10f;
+		public const float MaxMaxGazeAngle = 90f;
+		public const float MinDownGazePitch = 10f;
+		public const float MaxDownGazePitch = 80f;
 		public const float MinInteractDistance = 0.5f;
 		public const float MaxInteractDistance = 3f;
 		public const float MinRetriggerDelay = 0f;
 		public const float MaxRetriggerDelay = 5f;
+
+		/// <summary>Version of the settings file layout this build writes (SettingsVersion key). 0.1.0 files have none.</summary>
+		public const int CurrentVersion = 2;
 
 		/// <summary>Default interact key. E is the game's "Select" key in first person, so it is taken.</summary>
 		public const string DefaultInteractKey = "X";
@@ -21,34 +26,37 @@ namespace EasyLadders.Core.Settings
 		/// <summary>Master switch. Off = the game behaves exactly as without the mod.</summary>
 		public bool Enabled = true;
 
-		/// <summary>Walking into a ladder (holding forward) starts the climb.</summary>
-		public bool AutoClimb = true;
+		/// <summary>Walking into a ladder you look at (holding forward) starts the climb. Opt-in.</summary>
+		public bool AutoClimb = false;
 
 		/// <summary>Horizontal distance (metres) from the ladder's start point at which walking into it starts the climb.</summary>
 		public float AutoClimbDistance = 0.6f;
 
-		/// <summary>Maximum angle (degrees) between where the character faces and the ladder's start point.</summary>
-		public float AutoClimbAngle = 35f;
-
-		/// <summary>The interact key starts the nearest usable ladder.</summary>
+		/// <summary>The interact key starts the ladder you are looking at.</summary>
 		public bool InteractKeyEnabled = true;
 
 		/// <summary>Unity KeyCode name of the interact key ("None" disables it).</summary>
 		public string InteractKey = DefaultInteractKey;
 
-		/// <summary>Horizontal reach (metres) of the interact key.</summary>
+		/// <summary>Horizontal reach (metres) of the interact key, from your eyes to the ladder's start point.</summary>
 		public float InteractDistance = 1.5f;
+
+		/// <summary>Degrees: how far off the ladder your view may point and still pick it.</summary>
+		public float MaxGazeAngle = 45f;
+
+		/// <summary>Degrees below the horizontal from which your view picks ladders going down (less: ladders going up).</summary>
+		public float DownGazePitch = 30f;
 
 		/// <summary>On a ladder, forward/back keys drive the climb regardless of where the camera looks.</summary>
 		public bool InputDrivenClimbing = true;
 
 		/// <summary>
-		/// Off (default): traversal-relative keys. Forward continues the way you entered the ladder (up from the
-		/// bottom, down from the top), back returns toward where you started.
-		/// On: the game's own world mapping. Forward is always up, back is always down; walking into a ladder then
-		/// only starts climbs that go up (from the bottom), and the way down starts with the interact key.
+		/// On (default): the game's own world mapping. Forward is always up, back is always down; walking into a
+		/// ladder then only starts climbs that go up, and the way down starts with the interact key.
+		/// Off: traversal-relative keys. Forward continues the way you entered the ladder (up from the bottom, down
+		/// from the top), back returns toward where you started.
 		/// </summary>
-		public bool ClassicKeys = false;
+		public bool ClassicKeys = true;
 
 		/// <summary>Seconds after getting off a ladder (or through a hatch) before walking into a ladder starts another climb.</summary>
 		public float RetriggerDelay = 0.5f;

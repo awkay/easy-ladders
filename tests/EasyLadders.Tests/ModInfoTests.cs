@@ -8,7 +8,7 @@ namespace EasyLadders.Tests
         [Fact]
         public void DescribeIncludesNameAndVersion()
         {
-            Assert.Equal("Easy Ladders 0.1.0", ModInfo.Describe());
+            Assert.Equal("Easy Ladders 0.2.0", ModInfo.Describe());
         }
 
         [Fact]

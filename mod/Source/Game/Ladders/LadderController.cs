@@ -10,15 +10,16 @@ using UBOAT.Game.Core.Input;
 using UBOAT.Game.Core.Time;
 using UBOAT.Game.Scene.Characters;
 using UBOAT.Game.Scene.Characters.Navigation;
-using UBOAT.Game.Scene.Spaces;
+using UBOAT.Game.Scene.Camera;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
 namespace EasyLadders.Game.Ladders
 {
 	/// <summary>
-	/// Once per first-person frame (after the game's own walk-into check for bulkhead hatches): walk-into-ladder
-	/// and the interact key. Works on every deck, including the exterior bridge at the top of the conning tower.
+	/// Once per first-person frame (after the game's own walk-into check for bulkhead hatches): the interact key
+	/// starts the ladder the player looks at (see StartRules for the selection), and the opt-in walk-into does the
+	/// same while forward is held. Works on every deck, including the exterior bridge.
 	/// </summary>
 	public static class LadderController
 	{
@@ -33,11 +34,10 @@ namespace EasyLadders.Game.Ladders
 		private static readonly List<LadderCandidate> candidates = new List<LadderCandidate>();
 		private static readonly List<LadderEntry> candidateEntries = new List<LadderEntry>();
 		private static readonly HashSet<int> seenIds = new HashSet<int>();
-		private static int lastNearestId;
-		private static StartVerdict lastNearestVerdict = StartVerdict.FeatureOff;
+		private static string lastDebugLine;
 
-		public static void OnFrame(PlayableCharacter character, NavMeshNavigator navigator, bool movementControlledByAnimation,
-			float forwardInput, bool interfaceShown)
+		public static void OnFrame(PlayableCharacter character, NavMeshNavigator navigator, MainCamera mainCamera,
+			bool movementControlledByAnimation, float forwardInput, bool interfaceShown)
 		{
 			SettingsStore.Poll();
 			LadderSettings s = SettingsStore.Current;
@@ -53,27 +53,32 @@ namespace EasyLadders.Game.Ladders
 			if (!keyDown && !wantAuto && LocalPlayer.Arming.DisarmedCount == 0)
 				return;
 
+			// The interior camera is the space the ladder links live in (the game steers ladder climbs with it too).
+			Transform eye = mainCamera != null && mainCamera.InteriorCamera != null ? mainCamera.InteriorCamera.transform : null;
+			if (!eye)
+				return;
 			LadderRegistry.EnsurePopulated();
-			BuildCandidates(character, s);
-
 			var player = new PlayerState
 			{
+				Eye = ToVec(eye.position),
+				Gaze = ToVec(eye.forward),
 				ForwardInput = forwardInput,
 				InputBlocked = InputBlocked(interfaceShown),
 				Busy = IsBusy(character, navigator, movementControlledByAnimation),
 				SecondsSinceLastLink = LocalPlayer.SecondsSinceLastLink,
 			};
+			BuildCandidates(player, s);
 
 			if (keyDown)
 			{
 				if (!TryRanked(character, s, player, true, "interact key"))
-					ModLog.Debug("interact key: no usable ladder within " + s.InteractDistance + " m (" + Explain(s, player, true) + ")");
+					ModLog.Debug("interact key: nothing started (" + Explain(s, player, true, s.InteractDistance) + ")");
 				return;
 			}
 			if (wantAuto)
 			{
 				if (ModLog.DebugEnabled)
-					DebugNearest(s, player);
+					DebugWalkInto(s, player);
 				TryRanked(character, s, player, false, "walked into it");
 			}
 		}
@@ -87,50 +92,50 @@ namespace EasyLadders.Game.Ladders
 			return false;
 		}
 
-		/// <summary>Every known ladder start point, in the character's own frame; also re-arms ladders the player has left.</summary>
-		private static void BuildCandidates(PlayableCharacter character, LadderSettings s)
+		/// <summary>Every known ladder direction as start, end and facing in the interior camera's space; also re-arms ladders the player has left.</summary>
+		private static void BuildCandidates(PlayerState player, LadderSettings s)
 		{
 			candidates.Clear();
 			candidateEntries.Clear();
 			seenIds.Clear();
-			VirtualSceneTransform characterSpace = character.VirtualSceneTransform;
-			if (!characterSpace)
-				return;
-			Transform body = character.transform;
-			Vector3 feet = body.position;
 			float rearm = StartRules.RearmDistance(s);
 			List<LadderEntry> entries = LadderRegistry.Entries;
 			for (int i = 0; i < entries.Count; i++)
 			{
 				LadderEntry e = entries[i];
 				Transform start = e.StartPoint;
-				if (!start || !e.Activator.isActiveAndEnabled)
+				Transform end = e.Link.endTransform;
+				if (!start || !end || !e.Activator.isActiveAndEnabled)
 					continue;
-				Vector3 point = characterSpace.GetCompatiblePosition((VirtualSceneTransform)start);
-				Vector3 local = body.InverseTransformDirection(point - feet);
 				var c = new LadderCandidate
 				{
 					Id = e.Id,
-					HorizontalDistance = LadderGeometry.HorizontalDistance(local.x, local.z),
-					VerticalOffset = local.y,
-					FacingAngle = LadderGeometry.FacingAngle(local.x, local.z),
-					Occupied = e.Ladder && e.Ladder.IsOccupied,
+					Start = ToVec(start.position),
+					End = ToVec(end.position),
+					Facing = ToVec(e.Link.transform.forward),
 					LeadsUp = e.Activator.LeadsUp,
+					Occupied = e.Ladder && e.Ladder.IsOccupied,
 				};
+				LadderSight sight = StartRules.Look(player, c);
 				seenIds.Add(c.Id);
-				LocalPlayer.Arming.Observe(c.Id, c.HorizontalDistance, c.VerticalOffset, rearm);
+				LocalPlayer.Arming.Observe(c.Id, sight.Reach, sight.StartAboveFeet, rearm);
 				c.Armed = LocalPlayer.Arming.IsArmed(c.Id);
 				candidates.Add(c);
 				candidateEntries.Add(e);
 				if (!e.Described && ModLog.DebugEnabled)
 				{
 					e.Described = true;
-					ModLog.Debug("ladder " + e.Activator.name + ": " + (e.Activator.LeadsUp ? "up" : "down")
-						+ ", start " + start.name + ", start-to-link " + (start.position - e.Link.transform.position).magnitude.ToString("0.00") + " m"
-						+ ", seen from the player: " + c.HorizontalDistance.ToString("0.00") + " m, " + c.FacingAngle.ToString("0") + " deg, dy " + c.VerticalOffset.ToString("0.00") + " m");
+					ModLog.Debug("ladder " + e.Activator.name + " (" + (c.LeadsUp ? "up" : "down") + "): start " + c.Start + ", end " + c.End
+						+ ", facing " + c.Facing + "; from the player: " + sight.Reach.ToString("0.00") + " m, start "
+						+ sight.StartAboveFeet.ToString("0.00") + " m above the feet");
 				}
 			}
 			LocalPlayer.Arming.RetainOnly(seenIds);
+		}
+
+		private static Vec3 ToVec(Vector3 v)
+		{
+			return new Vec3(v.x, v.y, v.z);
 		}
 
 		private static bool IsBusy(PlayableCharacter character, NavMeshNavigator navigator, bool movementControlledByAnimation)
@@ -170,29 +175,27 @@ namespace EasyLadders.Game.Ladders
 			return legacy && legacy.isFocused;
 		}
 
-		private static void DebugNearest(LadderSettings s, PlayerState player)
+		private static void DebugWalkInto(LadderSettings s, PlayerState player)
 		{
-			int n = StartRules.Nearest(candidates);
-			if (n < 0)
+			string line = Explain(s, player, false, s.AutoClimbDistance);
+			if (line == lastDebugLine)
 				return;
-			LadderCandidate c = candidates[n];
-			StartVerdict v = StartRules.EvaluateAuto(s, player, c);
-			if (c.Id == lastNearestId && v == lastNearestVerdict)
-				return;
-			lastNearestId = c.Id;
-			lastNearestVerdict = v;
-			ModLog.Debug("walk-into: nearest ladder " + candidateEntries[n].Activator.name + " " + c.HorizontalDistance.ToString("0.00") + " m, "
-				+ c.FacingAngle.ToString("0") + " deg, dy " + c.VerticalOffset.ToString("0.00") + " m -> " + v);
+			lastDebugLine = line;
+			ModLog.Debug("walk-into: " + line);
 		}
 
-		private static string Explain(LadderSettings s, PlayerState player, bool interactKey)
+		/// <summary>What the player is looking at and why it did or did not start (debug log).</summary>
+		private static string Explain(LadderSettings s, PlayerState player, bool interactKey, float reach)
 		{
-			int n = StartRules.Nearest(candidates);
+			string gaze = "gaze pitch " + player.Gaze.PitchDegrees.ToString("0") + " deg";
+			int n = StartRules.BestLookedAt(s, player, candidates, reach);
 			if (n < 0)
-				return "no ladder on this level";
+				return gaze + ", no ladder " + (player.Gaze.PitchDegrees <= -s.DownGazePitch ? "going down" : "going up") + " starts on this deck within " + reach + " m";
 			LadderCandidate c = candidates[n];
+			LadderSight sight = StartRules.Look(player, c);
 			StartVerdict v = interactKey ? StartRules.EvaluateInteract(s, player, c) : StartRules.EvaluateAuto(s, player, c);
-			return "nearest " + candidateEntries[n].Activator.name + " at " + c.HorizontalDistance.ToString("0.00") + " m: "
+			return gaze + ", best " + candidateEntries[n].Activator.name + " (" + (c.LeadsUp ? "up" : "down") + ") "
+				+ sight.GazeAngle.ToString("0") + " deg off, " + sight.Reach.ToString("0.00") + " m: "
 				+ (v == StartVerdict.Start ? "refused by the game (hidden variant, locked hatch, or busy)" : v.ToString());
 		}
 	}

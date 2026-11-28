@@ -81,28 +81,33 @@ namespace EasyLadders.Tests
         }
 
         /// <summary>
-        /// Arriving at the top of a ladder puts the player on the start point of the way back down, still holding W.
-        /// The way down must not start until they have walked away and come back.
+        /// Arriving at the top of a ladder puts the player on the start point of the way back down. With walk-into on
+        /// (and traversal keys, so walking into a descent is allowed), the way down must not start until they have
+        /// walked away and come back.
         /// </summary>
         [Fact]
         public void GettingOffDoesNotRestartUntilThePlayerWalksAwayAndBack()
         {
-            var s = new LadderSettings();
+            var s = new LadderSettings { AutoClimb = true, ClassicKeys = false };
             var t = new ArmingTracker();
-            const int wayDown = 42;
-            t.Disarm(wayDown);
-            var player = new PlayerState { ForwardInput = 1f, SecondsSinceLastLink = 5f };
+            LadderCandidate wayDown = StartRulesTests.TowerDownToControlRoom;
+            t.Disarm(wayDown.Id);
+            Vec3 lookDown = StartRulesTests.Gaze(-70f, 1, 0);
 
-            LadderCandidate At(float d)
+            StartVerdict At(float backX)
             {
-                t.Observe(wayDown, d, 0f, StartRules.RearmDistance(s));
-                return new LadderCandidate { Id = wayDown, HorizontalDistance = d, FacingAngle = 0f, Armed = t.IsArmed(wayDown) };
+                PlayerState p = StartRulesTests.Walking(StartRulesTests.JunctionFeet + new Vec3(backX, 0f, 0f), lookDown);
+                LadderSight sight = StartRules.Look(p, wayDown);
+                t.Observe(wayDown.Id, sight.Reach, sight.StartAboveFeet, StartRules.RearmDistance(s));
+                var c = wayDown;
+                c.Armed = t.IsArmed(c.Id);
+                return StartRules.EvaluateAuto(s, p, c);
             }
 
-            Assert.Equal(StartVerdict.Disarmed, StartRules.EvaluateAuto(s, player, At(0f)));
-            Assert.Equal(StartVerdict.Disarmed, StartRules.EvaluateAuto(s, player, At(0.5f)));
-            Assert.Equal(StartVerdict.TooFar, StartRules.EvaluateAuto(s, player, At(1.2f)));
-            Assert.Equal(StartVerdict.Start, StartRules.EvaluateAuto(s, player, At(0.5f)));
+            Assert.Equal(StartVerdict.Disarmed, At(0f));
+            Assert.Equal(StartVerdict.Disarmed, At(-0.5f));
+            Assert.Equal(StartVerdict.TooFar, At(-1.2f));
+            Assert.Equal(StartVerdict.Start, At(-0.3f));
         }
     }
 }

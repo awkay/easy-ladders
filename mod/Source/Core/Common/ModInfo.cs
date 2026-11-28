@@ -8,7 +8,7 @@ namespace EasyLadders.Core.Common
 	public static class ModInfo
 	{
 		public const string Name = "Easy Ladders";
-		public const string Version = "0.1.0";
+		public const string Version = "0.2.0";
 
 		/// <summary>Prefix of every log line the mod writes.</summary>
 		public const string LogPrefix = "[Easy Ladders] ";

@@ -15,6 +15,12 @@ namespace EasyLadders.Core.Settings
 
 		/// <summary>Known keys the file does not set (their defaults are used).</summary>
 		public readonly List<string> MissingKeys = new List<string>();
+
+		/// <summary>Keys from older versions that are no longer used (ignored without a warning).</summary>
+		public readonly List<string> RetiredKeys = new List<string>();
+
+		/// <summary>The file's SettingsVersion; 1 when the key is missing (files written by 0.1.0).</summary>
+		public int Version = 1;
 	}
 
 	/// <summary>
@@ -40,13 +46,7 @@ namespace EasyLadders.Core.Settings
 		{
 			BoolEntry("Enabled", "Master switch. false = the game behaves exactly as without the mod.",
 				s => s.Enabled, (s, v) => s.Enabled = v),
-			BoolEntry("AutoClimb", "Walk into a ladder (hold forward while facing it) to start climbing, in first person.",
-				s => s.AutoClimb, (s, v) => s.AutoClimb = v),
-			FloatEntry("AutoClimbDistance", "Metres from the ladder's start point at which walking into it starts the climb.",
-				LadderSettings.MinAutoClimbDistance, LadderSettings.MaxAutoClimbDistance, s => s.AutoClimbDistance, (s, v) => s.AutoClimbDistance = v),
-			FloatEntry("AutoClimbAngle", "Degrees: how directly you must face the ladder for walking into it to count.",
-				LadderSettings.MinAutoClimbAngle, LadderSettings.MaxAutoClimbAngle, s => s.AutoClimbAngle, (s, v) => s.AutoClimbAngle = v),
-			BoolEntry("InteractKeyEnabled", "The interact key starts the nearest usable ladder, wherever you look.",
+			BoolEntry("InteractKeyEnabled", "Look at a ladder and press the interact key to climb it. Look up (or ahead) for a ladder going up, down for one going down.",
 				s => s.InteractKeyEnabled, (s, v) => s.InteractKeyEnabled = v),
 			new Entry
 			{
@@ -55,17 +55,30 @@ namespace EasyLadders.Core.Settings
 				Parse = ParseKey,
 				Render = s => s.InteractKey,
 			},
-			FloatEntry("InteractDistance", "Metres: how far the interact key reaches.",
+			FloatEntry("InteractDistance", "Metres from you to the ladder's start point (foot or top) within which the interact key works.",
 				LadderSettings.MinInteractDistance, LadderSettings.MaxInteractDistance, s => s.InteractDistance, (s, v) => s.InteractDistance = v),
+			FloatEntry("MaxGazeAngle", "Degrees: how far off the ladder your view may point and still pick it.",
+				LadderSettings.MinMaxGazeAngle, LadderSettings.MaxMaxGazeAngle, s => s.MaxGazeAngle, (s, v) => s.MaxGazeAngle = v),
+			FloatEntry("DownGazePitch", "Degrees below the horizontal from which your view picks ladders going down; less than that picks ladders going up.",
+				LadderSettings.MinDownGazePitch, LadderSettings.MaxDownGazePitch, s => s.DownGazePitch, (s, v) => s.DownGazePitch = v),
 			BoolEntry("InputDrivenClimbing", "On a ladder, forward climbs on and back climbs back, wherever the camera looks; no key = stop.",
 				s => s.InputDrivenClimbing, (s, v) => s.InputDrivenClimbing = v),
-			BoolEntry("ClassicKeys", "false: forward continues the way you got on (down a ladder you started at the top), back returns. true: the game's mapping, forward = up and back = down; walking in then only starts climbs up, the way down starts with the interact key.",
+			BoolEntry("ClassicKeys", "true: the game's mapping on a ladder, forward = up and back = down. false: forward continues the way you got on (down a ladder you started at the top), back returns.",
 				s => s.ClassicKeys, (s, v) => s.ClassicKeys = v),
+			BoolEntry("AutoClimb", "Opt-in: walking into a ladder you look at (holding forward) also starts the climb. With ClassicKeys only ladders going up start this way.",
+				s => s.AutoClimb, (s, v) => s.AutoClimb = v),
+			FloatEntry("AutoClimbDistance", "Metres from the ladder's start point at which walking into it starts the climb.",
+				LadderSettings.MinAutoClimbDistance, LadderSettings.MaxAutoClimbDistance, s => s.AutoClimbDistance, (s, v) => s.AutoClimbDistance = v),
 			FloatEntry("RetriggerDelay", "Seconds after getting off a ladder before walking into a ladder starts another climb.",
 				LadderSettings.MinRetriggerDelay, LadderSettings.MaxRetriggerDelay, s => s.RetriggerDelay, (s, v) => s.RetriggerDelay = v),
 			BoolEntry("DebugLog", "Extra lines in output_log.txt for tuning (ladder positions, why a ladder did not start).",
 				s => s.DebugLog, (s, v) => s.DebugLog = v),
 		};
+
+		/// <summary>Keys an older version wrote that this version ignores.</summary>
+		private static readonly string[] Retired = { "AutoClimbAngle", "ForwardAlwaysClimbsUp" };
+
+		private const string VersionKey = "SettingsVersion";
 
 		/// <summary>Names of every key the file understands, in file order.</summary>
 		public static IEnumerable<string> Keys
@@ -95,6 +108,20 @@ namespace EasyLadders.Core.Settings
 				}
 				string key = line.Substring(0, sep).Trim();
 				string value = line.Substring(sep + 1).Trim();
+				if (Same(key, VersionKey))
+				{
+					int version;
+					if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out version) && version >= 1)
+						result.Version = version;
+					else
+						result.Warnings.Add("line " + (i + 1) + ": " + VersionKey + " \"" + value + "\" is not a version number");
+					continue;
+				}
+				if (IsRetired(key))
+				{
+					result.RetiredKeys.Add(key);
+					continue;
+				}
 				Entry entry = Find(key);
 				if (entry == null)
 				{
@@ -118,6 +145,8 @@ namespace EasyLadders.Core.Settings
 			sb.Append("# Easy Ladders settings. Lines starting with # are comments.\n");
 			sb.Append("# Edit and save while the game runs: changes are picked up within a few seconds.\n");
 			sb.Append("# Delete this file to get the defaults back.\n");
+			sb.Append("\n# File layout version; the mod updates older files itself. Do not edit.\n");
+			sb.Append(VersionKey).Append(": ").Append(LadderSettings.CurrentVersion.ToString(CultureInfo.InvariantCulture)).Append('\n');
 			foreach (Entry e in Entries)
 			{
 				sb.Append('\n');
@@ -230,11 +259,23 @@ namespace EasyLadders.Core.Settings
 		/// <summary>Keys match ignoring case, '_' and '-', so "classic_keys" and "ClassicKeys" are the same key.</summary>
 		private static Entry Find(string key)
 		{
-			string wanted = Normalize(key);
 			foreach (Entry e in Entries)
-				if (string.Equals(Normalize(e.Key), wanted, StringComparison.OrdinalIgnoreCase))
+				if (Same(e.Key, key))
 					return e;
 			return null;
+		}
+
+		private static bool IsRetired(string key)
+		{
+			foreach (string r in Retired)
+				if (Same(r, key))
+					return true;
+			return false;
+		}
+
+		private static bool Same(string a, string b)
+		{
+			return string.Equals(Normalize(a), Normalize(b), StringComparison.OrdinalIgnoreCase);
 		}
 
 		private static string Normalize(string key)
